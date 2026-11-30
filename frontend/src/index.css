@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #FEE1B8;
+    color: #303843;
+    font-family: 'Pixelify Sans', 'VT323', sans-serif;
+  }
+
+  h1, h2, h3, h4, button, .font-pixel {
+    font-family: 'Silkscreen', 'Press Start 2P', monospace;
+  }
+}
+
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.pixel-card {
+  background-color: #F4F1DE;
+  border: 3px solid #303843;
+  box-shadow: 4px 4px 0px #303843;
+}
+
+.pixel-card-alt {
+  background-color: #FFF3DF;
+  border: 3px solid #303843;
+  box-shadow: 4px 4px 0px #303843;
+}
+
+.pixel-btn {
+  border: 3px solid #303843;
+  box-shadow: 4px 4px 0px #303843;
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+.pixel-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px #303843;
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px #303843;
+}
