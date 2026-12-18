@@ -6,9 +6,11 @@ import GallerySection from './components/GallerySection.jsx';
 import CatalogSection from './components/CatalogSection.jsx';
 import CartDrawer from './components/CartDrawer.jsx';
 import CheckoutModal from './components/CheckoutModal.jsx';
+import GlobalStatsView from './components/GlobalStatsView.jsx';
 import { FALLBACK_PRODUCTS } from './data/fallbackProducts.js';
 
 export default function App() {
+  const [activeView, setActiveView] = useState('home');
   const [currency, setCurrency] = useState('CLP');
   const [products, setProducts] = useState(FALLBACK_PRODUCTS);
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
@@ -151,6 +153,27 @@ export default function App() {
     if (target) handleAddToCart(target);
   };
 
+  const handleOpenStats = () => {
+    setActiveView('stats');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBackToHome = () => {
+    setActiveView('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNavigateSection = (sectionId) => {
+    if (activeView !== 'home') {
+      setActiveView('home');
+      setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+      return;
+    }
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -160,30 +183,39 @@ export default function App() {
         onCurrencyChange={setCurrency}
         cartCount={totalCount}
         onOpenCart={() => setIsCartOpen(true)}
+        activeView={activeView}
+        onNavigateSection={handleNavigateSection}
+        onOpenStats={handleOpenStats}
       />
 
       <main className="flex-1">
-        <HeroSection onOpenGameplayPreview={() => setGalleryIndex(0)} />
+        {activeView === 'stats' ? (
+          <GlobalStatsView onBack={handleBackToHome} />
+        ) : (
+          <>
+            <HeroSection onOpenGameplayPreview={() => setGalleryIndex(0)} />
 
-        <FeaturesSection
-          onTrackInterest={handleTrackInterest}
-          activeInterests={interests}
-        />
+            <FeaturesSection
+              onTrackInterest={handleTrackInterest}
+              activeInterests={interests}
+            />
 
-        <GallerySection
-          selectedIndex={galleryIndex}
-          onSelectIndex={setGalleryIndex}
-          onTrackInterest={handleTrackInterest}
-        />
+            <GallerySection
+              selectedIndex={galleryIndex}
+              onSelectIndex={setGalleryIndex}
+              onTrackInterest={handleTrackInterest}
+            />
 
-        <CatalogSection
-          products={products}
-          currency={currency}
-          isLoading={isLoadingProducts}
-          apiConnected={apiConnected}
-          onAddToCart={handleAddToCart}
-          onBuyNow={handleBuyNow}
-        />
+            <CatalogSection
+              products={products}
+              currency={currency}
+              isLoading={isLoadingProducts}
+              apiConnected={apiConnected}
+              onAddToCart={handleAddToCart}
+              onBuyNow={handleBuyNow}
+            />
+          </>
+        )}
       </main>
 
       <footer className="bg-[#303843] text-[#FEE1B8] py-10">
