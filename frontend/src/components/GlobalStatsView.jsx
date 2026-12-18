@@ -10,114 +10,66 @@ import {
 } from 'lucide-react';
 import { db, ensureAnonymousAuth } from '../firebase.js';
 
+const DECISION_LABELS = {
+  hobo_help: 'Ayudar al vagabundo',
+  help_neighbor: 'Ayudar al vecino',
+  help_neighbor_boxes: 'Ayudar con las cajas del vecino'
+};
+
+const FLAG_LABELS = {
+  yes_hobo: 'Sí, ayudar al vagabundo',
+  yes_box: 'Sí, ayudar con las cajas',
+  yes: 'Sí',
+  no: 'No'
+};
+
+function formatReadableLabel(value, dictionary) {
+  const key = String(value || '').trim();
+  if (!key) return 'Sin etiqueta';
+  if (dictionary[key]) return dictionary[key];
+  const spaced = key.replace(/[_-]+/g, ' ').trim();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
 function normalizeVotesDocuments(docs) {
   const grouped = new Map();
 
-  const addVote = (decisionTitle, optionLabel, amount = 1) => {
-    const cleanDecision = String(decisionTitle || 'Decisión sin título').trim();
-    const cleanOption = String(optionLabel || 'Opción').trim();
-    const numericAmount = Number(amount);
-    const safeCount = Number.isFinite(numericAmount) && numericAmount > 0 ? numericAmount : 1;
-
-    if (!grouped.has(cleanDecision)) {
-      grouped.set(cleanDecision, new Map());
-    }
-    const optionMap = grouped.get(cleanDecision);
-    optionMap.set(cleanOption, (optionMap.get(cleanOption) || 0) + safeCount);
-  };
-
   for (const docSnap of docs) {
     const data = docSnap.data() || {};
-    const decisionTitle =
-      data.decision ||
-      data.decisionTitle ||
-      data.question ||
-      data.title ||
-      data.node ||
-      data.chapter ||
-      data.event ||
-      docSnap.id;
+    const decisionID = String(data.decisionID || '').trim();
+    const selectedFlag = String(data.selectedFlag || '').trim();
 
-    // Case 1: Aggregated options object or counts map
-    const mapSource =
-      (data.options && typeof data.options === 'object' && !Array.isArray(data.options) && data.options) ||
-      (data.counts && typeof data.counts === 'object' && !Array.isArray(data.counts) && data.counts) ||
-      null;
+    if (!decisionID || !selectedFlag) continue;
 
-    if (mapSource) {
-      for (const [optKey, val] of Object.entries(mapSource)) {
-        if (typeof val === 'number') {
-          addVote(decisionTitle, optKey, val);
-        } else if (val && typeof val === 'object') {
-          addVote(decisionTitle, val.label || optKey, val.count ?? val.votes ?? 1);
-        }
-      }
-      continue;
+    if (!grouped.has(decisionID)) {
+      grouped.set(decisionID, new Map());
     }
-
-    // Case 2: Array of option objects
-    if (Array.isArray(data.options)) {
-      for (const opt of data.options) {
-        if (opt && typeof opt === 'object') {
-          addVote(
-            decisionTitle,
-            opt.label || opt.name || opt.option || 'Opción',
-            opt.count ?? opt.votes ?? 1
-          );
-        }
-      }
-      continue;
-    }
-
-    // Case 3: Single vote or choice record
-    const optionLabel =
-      data.option ||
-      data.optionLabel ||
-      data.choice ||
-      data.selected ||
-      data.answer ||
-      data.route ||
-      data.ending;
-
-    if (optionLabel !== undefined) {
-      addVote(decisionTitle, optionLabel, data.count ?? data.votes ?? 1);
-      continue;
-    }
-
-    // Case 4: Document fields are directly option names -> numeric vote counts
-    const numericEntries = Object.entries(data).filter(
-      ([key, val]) =>
-        typeof val === 'number' &&
-        !['createdAt', 'updatedAt', 'timestamp', 'day'].includes(key)
-    );
-
-    if (numericEntries.length > 0) {
-      for (const [optKey, val] of numericEntries) {
-        addVote(decisionTitle, optKey, val);
-      }
-    }
+    const flagMap = grouped.get(decisionID);
+    flagMap.set(selectedFlag, (flagMap.get(selectedFlag) || 0) + 1);
   }
 
   let totalVotesAll = 0;
   const decisions = [];
 
-  for (const [title, optionMap] of grouped.entries()) {
+  for (const [decisionID, flagMap] of grouped.entries()) {
     let decisionTotal = 0;
-    for (const count of optionMap.values()) {
+    for (const count of flagMap.values()) {
       decisionTotal += count;
     }
     totalVotesAll += decisionTotal;
 
-    const options = Array.from(optionMap.entries())
-      .map(([label, count]) => ({
-        label,
+    const options = Array.from(flagMap.entries())
+      .map(([flag, count]) => ({
+        flag,
+        label: formatReadableLabel(flag, FLAG_LABELS),
         count,
         percentage: decisionTotal > 0 ? Number(((count / decisionTotal) * 100).toFixed(1)) : 0
       }))
       .sort((a, b) => b.count - a.count);
 
     decisions.push({
-      title,
+      decisionID,
+      title: formatReadableLabel(decisionID, DECISION_LABELS),
       totalVotes: decisionTotal,
       options
     });
@@ -333,13 +285,18 @@ export default function GlobalStatsView({ onBack }) {
               <div className="grid md:grid-cols-2 gap-6">
                 {decisions.map((decision) => (
                   <article
-                    key={decision.title}
+                    key={decision.decisionID}
                     className="pixel-card-alt p-5 space-y-4"
                   >
                     <div className="flex items-start justify-between gap-3 border-b-2 border-[#303843]/15 pb-3">
-                      <h2 className="font-pixel text-sm sm:text-base text-[#303843]">
-                        {decision.title}
-                      </h2>
+                      <div>
+                        <h2 className="font-pixel text-sm sm:text-base text-[#303843]">
+                          {decision.title}
+                        </h2>
+                        <span className="font-retro text-sm text-[#303843]/65">
+                          ID: {decision.decisionID}
+                        </span>
+                      </div>
                       <span className="font-pixel text-[11px] bg-[#FEE1B8] border-2 border-[#303843] px-2 py-0.5 shrink-0">
                         {decision.totalVotes} votos
                       </span>
@@ -347,9 +304,14 @@ export default function GlobalStatsView({ onBack }) {
 
                     <div className="space-y-3">
                       {decision.options.map((opt, idx) => (
-                        <div key={opt.label} className="space-y-1">
+                        <div key={opt.flag} className="space-y-1">
                           <div className="flex items-center justify-between gap-2 font-retro text-lg leading-tight">
-                            <span className="font-semibold">{opt.label}</span>
+                            <span className="font-semibold">
+                              {opt.label}{' '}
+                              <span className="text-sm text-[#303843]/60">
+                                ({opt.flag})
+                              </span>
+                            </span>
                             <span className="font-pixel text-xs text-[#303843] shrink-0">
                               {opt.percentage}% ({opt.count})
                             </span>
